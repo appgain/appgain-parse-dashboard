@@ -21,7 +21,8 @@ RUN npm run prepublish && npm run build
 #
 # --- Production Image ---
 FROM node:24-alpine AS release
-RUN apk add --no-cache curl
+RUN apk update; \
+  apk add git;apk add vim;apk add curl;
 WORKDIR /src
 
 # Copy production node_modules
@@ -31,6 +32,4 @@ COPY --from=base /src/package*.json /src/
 # Copy compiled src dirs
 COPY --from=base /src/Parse-Dashboard/ /src/Parse-Dashboard/
 RUN sed -i 's/parse-dashboard-config.json/conf\/config.json/g' Parse-Dashboard/index.js
-# Run as the unprivileged user that ships with the node image
-USER node
 ENTRYPOINT ["node", "Parse-Dashboard/index.js", "--allowInsecureHTTP"]
