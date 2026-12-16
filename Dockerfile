@@ -10,7 +10,7 @@ RUN npm ci --omit=dev --ignore-scripts
 # Copy production node_modules aside for later
 RUN cp -R node_modules prod_node_modules
 # Install remaining dev dependencies
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY . /src
 
