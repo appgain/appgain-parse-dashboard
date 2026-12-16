@@ -1,16 +1,16 @@
 #
 # --- Base Node Image ---
-FROM node:8-alpine AS base
+FROM node:24-alpine AS base
 
 WORKDIR /src
 
 # Copy package.json first to benefit from layer caching
 COPY package*.json ./
-RUN npm install --only=production
+RUN npm ci --omit=dev --ignore-scripts
 # Copy production node_modules aside for later
 RUN cp -R node_modules prod_node_modules
 # Install remaining dev dependencies
-RUN npm install
+RUN npm ci
 
 COPY . /src
 
@@ -20,7 +20,7 @@ RUN npm run prepublish && npm run build
 
 #
 # --- Production Image ---
-FROM node:8-alpine AS release
+FROM node:24-alpine AS release
 RUN apk update; \
   apk add git;apk add vim;apk add curl;
 WORKDIR /src

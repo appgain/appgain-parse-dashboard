@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
+Use Node 24 (`.nvmrc`). The build is webpack 4 with Dart Sass (`sass`); `node-sass` is gone.
+
 ```bash
 # Install dependencies
 npm install
@@ -94,7 +96,7 @@ Reusable UI primitives (Button, Dropdown, Modal, Sidebar, etc.). Components foll
 
 - `base.config.js` — Shared rules: babel-loader (decorators, object rest spread, regenerator), CSS modules for `.scss`, file-loader for images, custom SVG plugin.
 - `build.config.js` — Dev build, outputs to `Parse-Dashboard/public/bundles/`.
-- `production.config.js` — Production build with UglifyJS, outputs to `production/bundles/`.
+- `production.config.js` — Production build (`mode: 'production'`, minified with Terser), outputs to `production/bundles/`.
 - `publish.config.js` — Pre-publish build for npm package.
 - `PIG.config.js` — Parse Interface Guide (component library preview).
 
