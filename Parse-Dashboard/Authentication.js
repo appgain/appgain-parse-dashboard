@@ -3,6 +3,49 @@ var bcrypt = require('bcryptjs');
 var csrf = require('csurf');
 var passport = require('passport');
 var LocalStrategy = require('passport-local').Strategy;
+var crypto = require('crypto');
+
+// Brute-force guard for POST /login: after MAX_FAILURES failed attempts from one
+// IP, or against one username, within WINDOW_MS, further attempts get 429 until
+// the window passes. In memory, per process.
+var WINDOW_MS = 15 * 60 * 1000;
+var MAX_FAILURES = 10;
+var failures = new Map();
+
+function failureKeys(req) {
+  var username = (req.body && typeof req.body.username === 'string') ? req.body.username.toLowerCase() : '';
+  return ['ip:' + (req.ip || (req.connection && req.connection.remoteAddress) || ''), 'user:' + username];
+}
+
+function isLockedOut(req, now) {
+  return failureKeys(req).some(function(key) {
+    var entry = failures.get(key);
+    if (!entry) return false;
+    if (now - entry.first > WINDOW_MS) { failures.delete(key); return false; }
+    return entry.count >= MAX_FAILURES;
+  });
+}
+
+function recordFailure(req, now) {
+  failureKeys(req).forEach(function(key) {
+    var entry = failures.get(key);
+    if (!entry || now - entry.first > WINDOW_MS) entry = { first: now, count: 0 };
+    entry.count++;
+    failures.set(key, entry);
+  });
+}
+
+function clearFailures(req) {
+  failureKeys(req).forEach(function(key) { failures.delete(key); });
+}
+
+// Constant-time string comparison for plaintext passwords
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  var ha = crypto.createHash('sha256').update(a).digest();
+  var hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 /**
  * Constructor for Authentication class
@@ -48,22 +91,38 @@ function initialize(app, options) {
   app.use(require('connect-flash')());
   app.use(require('body-parser').urlencoded({ extended: true }));
   app.use(require('cookie-session')({
-    key    : 'parse_dash',
-    secret : cookieSessionSecret,
-    cookie : {
-      maxAge: (2 * 7 * 24 * 60 * 60 * 1000) // 2 weeks
-    }
+    name     : 'parse_dash',
+    secret   : cookieSessionSecret,
+    httpOnly : true,
+    sameSite : 'lax',
+    // Secure needs HTTPS end to end or a proxy that sends X-Forwarded-Proto
+    // (with --trustProxy). Enable with PARSE_DASHBOARD_SECURE_COOKIE=true.
+    secure   : !!options.secureCookie,
+    maxAge   : (24 * 60 * 60 * 1000) // 1 day
   }));
   app.use(passport.initialize());
   app.use(passport.session());
 
   app.post('/login',
     csrf(),
-    passport.authenticate('local', {
-      successRedirect: `${self.mountPath}apps`,
-      failureRedirect: `${self.mountPath}login`,
-      failureFlash : true
-    })
+    function(req, res, next) {
+      if (isLockedOut(req, Date.now())) {
+        return res.status(429).send('Too many failed sign-in attempts. Try again in 15 minutes.');
+      }
+      passport.authenticate('local', function(err, user, info) {
+        if (err) return next(err);
+        if (!user) {
+          recordFailure(req, Date.now());
+          req.flash('error', (info && info.message) || 'Invalid username or password');
+          return res.redirect(`${self.mountPath}login`);
+        }
+        req.logIn(user, function(loginErr) {
+          if (loginErr) return next(loginErr);
+          clearFailures(req);
+          return res.redirect(`${self.mountPath}apps`);
+        });
+      })(req, res, next);
+    }
   );
 
   app.get('/logout', function(req, res){
@@ -91,7 +150,12 @@ function authenticate(userToTest, usernameOnly) {
     this.validUsers.find(user => {
       let isAuthenticated = false;
       let usernameMatches = userToTest.name == user.user;
-      let passwordMatches = this.useEncryptedPasswords && !usernameOnly ? bcrypt.compareSync(userToTest.pass, user.pass) : userToTest.pass == user.pass;
+      let passwordMatches = false;
+      if (!usernameOnly) {
+        passwordMatches = this.useEncryptedPasswords
+          ? bcrypt.compareSync(String(userToTest.pass || ''), user.pass)
+          : safeEqual(String(userToTest.pass || ''), String(user.pass || ''));
+      }
       if (usernameMatches && (usernameOnly || passwordMatches)) {
         isAuthenticated = true;
         matchingUsername = user.user;
