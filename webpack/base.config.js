@@ -17,6 +17,7 @@ var json = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 var version = json.version;
 
 module.exports = {
+  mode: 'development',
   context: path.join(__dirname, '../src'),
   output: {
     filename: '[name].bundle.js',
@@ -33,17 +34,30 @@ module.exports = {
       {
         test: /\.js$/,
         exclude: /node_modules/,
-        use: { 
-          loader: 'babel-loader', 
-          query: {
+        use: {
+          loader: 'babel-loader',
+          options: {
             plugins: ['transform-decorators-legacy', 'transform-object-rest-spread', 'transform-regenerator', 'transform-runtime'],
             presets: ['react', 'env'] 
           }
         },
       }, {
         test: /\.scss$/,
-        use: [ "style-loader", "css-loader?modules&localIdentName=[local]__[hash:base64:5]!sass-loader?includePaths[]=" +
-          encodeURIComponent(path.resolve(__dirname, '../src')) ]
+        use: [
+          'style-loader',
+          'css-loader?modules&localIdentName=[local]__[hash:base64:5]',
+          {
+            loader: 'sass-loader',
+            options: {
+              implementation: require('sass'),
+              includePaths: [path.resolve(__dirname, '../src')],
+              // Dart Sass flags these old-style constructs on every file.
+              // They still compile with the pinned sass version; silence
+              // them so real errors stay visible in the build output.
+              silenceDeprecations: ['legacy-js-api', 'import', 'slash-div', 'color-functions', 'global-builtin'],
+            }
+          }
+        ]
       }, {
         test: /\.css$/,
         use: [ 'style-loader', 'css-loader' ]
