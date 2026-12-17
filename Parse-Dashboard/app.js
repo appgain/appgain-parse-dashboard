@@ -15,6 +15,10 @@ packageJson('parse-dashboard', 'latest').then(latestPackage => {
       return currentVersionFeatures.indexOf(feature) === -1;
     });
   }
+}).catch(() => {
+  // The npm registry is unreachable (offline or firewalled). This lookup
+  // only feeds the "new features" notice; since Node 15 an unhandled
+  // rejection here would crash the whole server.
 });
 
 function getMount(mountPath) {
