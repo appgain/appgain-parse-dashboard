@@ -71,7 +71,15 @@ module.exports = function(config, options) {
     const users = config.users;
     const useEncryptedPasswords = config.useEncryptedPasswords ? true : false;
     const authInstance = new Authentication(users, useEncryptedPasswords, mountPath);
-    authInstance.initialize(app, { cookieSessionSecret: options.cookieSessionSecret });
+    authInstance.initialize(app, {
+      cookieSessionSecret: options.cookieSessionSecret,
+      secureCookie: !!options.secureCookie || process.env.PARSE_DASHBOARD_SECURE_COOKIE === 'true',
+    });
+    if (!users) {
+      console.warn('Parse Dashboard has no users configured: it is only reachable from localhost without a proxy.');
+    } else if (!useEncryptedPasswords) {
+      console.warn('Parse Dashboard users have plaintext passwords. Set useEncryptedPasswords and store bcrypt hashes.');
+    }
 
     // CSRF error handler
     app.use(function (err, req, res, next) {
@@ -92,10 +100,22 @@ module.exports = function(config, options) {
 
       //Based on advice from Doug Wilson here:
       //https://github.com/expressjs/express/issues/2518
-      const requestIsLocal =
+      // A loopback socket only means "local" when nothing sits in front of us.
+      // Behind a reverse proxy on the same host (or with --allowInsecureHTTP /
+      // --trustProxy, which mean a proxy is in front) every request arrives from
+      // 127.0.0.1, so treating that as local would serve the master key to anyone.
+      const socketIsLoopback =
         req.connection.remoteAddress === '127.0.0.1' ||
         req.connection.remoteAddress === '::ffff:127.0.0.1' ||
         req.connection.remoteAddress === '::1';
+      const behindProxy =
+        !!options.allowInsecureHTTP ||
+        !!config.trustProxy ||
+        !!req.headers['x-forwarded-for'] ||
+        !!req.headers['x-forwarded-proto'] ||
+        !!req.headers['x-real-ip'] ||
+        !!req.headers['forwarded'];
+      const requestIsLocal = socketIsLoopback && !behindProxy;
       if (!requestIsLocal && !req.secure && !options.allowInsecureHTTP) {
         //Disallow HTTP requests except on localhost, to prevent the master key from being transmitted in cleartext
         return res.send({ success: false, error: 'Parse Dashboard can only be remotely accessed via HTTPS' });
