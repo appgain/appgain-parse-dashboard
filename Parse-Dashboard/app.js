@@ -1,7 +1,6 @@
 'use strict';
 const express = require('express');
 const path = require('path');
-const packageJson = require('package-json');
 const csrf = require('csurf');
 const Authentication = require('./Authentication.js');
 var fs = require('fs');
@@ -9,13 +8,22 @@ var fs = require('fs');
 const currentVersionFeatures = require('../package.json').parseDashboardFeatures;
 
 var newFeaturesInLatestVersion = [];
-packageJson('parse-dashboard', 'latest').then(latestPackage => {
-  if (latestPackage.parseDashboardFeatures instanceof Array) {
-    newFeaturesInLatestVersion = latestPackage.parseDashboardFeatures.filter(feature => {
-      return currentVersionFeatures.indexOf(feature) === -1;
-    });
-  }
-});
+// Uses the built-in fetch rather than an npm client: got 11 (via
+// package-json 7) throws an uncatchable error on retry when the registry
+// is unreachable, which would take the whole server down.
+fetch('https://registry.npmjs.org/parse-dashboard/latest', { signal: AbortSignal.timeout(10000) })
+  .then(res => (res.ok ? res.json() : null))
+  .then(latestPackage => {
+    if (latestPackage && latestPackage.parseDashboardFeatures instanceof Array) {
+      newFeaturesInLatestVersion = latestPackage.parseDashboardFeatures.filter(feature => {
+        return currentVersionFeatures.indexOf(feature) === -1;
+      });
+    }
+  })
+  .catch(() => {
+    // The npm registry is unreachable (offline or firewalled). This lookup
+    // only feeds the "new features" notice.
+  });
 
 function getMount(mountPath) {
   mountPath = mountPath || '';

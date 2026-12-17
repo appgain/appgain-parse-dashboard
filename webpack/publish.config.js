@@ -13,23 +13,15 @@ configuration.entry = {
 };
 configuration.output.path = require('path').resolve('./Parse-Dashboard/public/bundles');
 
-var webpack = require('webpack');
+// Production mode minifies (Terser), sets process.env.NODE_ENV to
+// "production" and orders modules by occurrence.
+configuration.mode = 'production';
+// The bundles have always been this size; size hints are noise here.
+configuration.performance = { hints: false };
 
-// Enable minification
 configuration.plugins.push(
-  new webpack.DefinePlugin({
-    'process.env': {
-      'NODE_ENV': '"production"'
-    }
-  }),
-  new webpack.optimize.UglifyJsPlugin({
-    compress: {
-      warnings: false
-    }
-  }),
-  new webpack.optimize.OccurrenceOrderPlugin(),
   function() {
-    this.plugin('done', function(stats) {
+    this.hooks.done.tap('FailOnErrors', function(stats) {
       if (stats.compilation.errors && stats.compilation.errors.length) {
         console.log(stats.compilation.errors);
         process.exit(1);

@@ -10,11 +10,7 @@
 - How to update?      
 - change the version in the package.json file   
 - npm publish 
-** Please note that you have to update to Node 8.11.4 before using it  
-**How to Update Node?    
-- sudo npm cache clean -f   
-- sudo npm install -g n    
-- sudo n 8.11.4
+** Requires Node 24 (see `.nvmrc`). With nvm: `nvm install && nvm use`
 [![Greenkeeper badge](https://badges.greenkeeper.io/parse-community/parse-dashboard.svg)](https://greenkeeper.io/)
 
 [![Build Status](https://img.shields.io/travis/parse-community/parse-dashboard/master.svg?style=flat)](https://travis-ci.org/parse-community/parse-dashboard)
@@ -49,7 +45,7 @@ Parse Dashboard is a standalone dashboard for managing your Parse apps. You can 
 
 # Getting Started
 
-[Node.js](https://nodejs.org) version >= 4.3 is required to run the dashboard. You also need to be using Parse Server version 2.1.4 or higher.
+[Node.js](https://nodejs.org) version 24 or later is required to run the dashboard. You also need to be using Parse Server version 2.1.4 or higher.
 
 # Local Installation
 
