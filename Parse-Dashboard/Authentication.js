@@ -100,6 +100,30 @@ function initialize(app, options) {
     secure   : !!options.secureCookie,
     maxAge   : (24 * 60 * 60 * 1000) // 1 day
   }));
+  // passport >= 0.6 calls req.session.regenerate() and save() on login and
+  // logout (to stop session fixation). cookie-session stores the session in
+  // the signed cookie itself and has neither method, so provide them:
+  // regenerate empties the session, save is a no-op because cookie-session
+  // writes the cookie when the response is sent.
+  app.use(function(req, res, next) {
+    var session = req.session;
+    if (session && !session.regenerate) {
+      // Non-enumerable, so they are neither written to the cookie nor
+      // removed when regenerate() empties the session's own keys.
+      Object.defineProperty(session, 'regenerate', {
+        configurable: true,
+        value: function(cb) {
+          Object.keys(session).forEach(function(key) { delete session[key]; });
+          cb();
+        }
+      });
+      Object.defineProperty(session, 'save', {
+        configurable: true,
+        value: function(cb) { cb(); }
+      });
+    }
+    next();
+  });
   app.use(passport.initialize());
   app.use(passport.session());
 
@@ -125,9 +149,11 @@ function initialize(app, options) {
     }
   );
 
-  app.get('/logout', function(req, res){
-    req.logout();
-    res.redirect(`${self.mountPath}login`);
+  app.get('/logout', function(req, res, next){
+    req.logout(function(err) {
+      if (err) return next(err);
+      res.redirect(`${self.mountPath}login`);
+    });
   });
 }
 
