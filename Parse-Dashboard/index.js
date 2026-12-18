@@ -11,6 +11,8 @@ const path = require('path');
 const jsonFile = require('json-file-plus');
 const express = require('express');
 const parseDashboard = require('./app');
+const glitchtip = require('./glitchtip');
+glitchtip.init();
 
 const program = require('commander');
 program.option('--appId [appId]', 'the app Id of the app you would like to manage.');
@@ -119,6 +121,7 @@ p.then(config => {
   config.data.trustProxy = trustProxy;
   let dashboardOptions = { allowInsecureHTTP: allowInsecureHTTP, cookieSessionSecret: cookieSessionSecret };
   app.use(mountPath, parseDashboard(config.data, dashboardOptions));
+  app.use(glitchtip.expressErrorHandler);
   if(!configSSLKey || !configSSLCert){
     // Start the server.
     const server = app.listen(port, host, function () {
