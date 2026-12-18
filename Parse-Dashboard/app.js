@@ -54,6 +54,8 @@ function checkIfIconsExistForApps(apps, iconsFolder) {
   }
 }
 
+const glitchtip = require('./glitchtip');
+
 module.exports = function(config, options) {
   options = options || {};
   var app = express();
@@ -212,6 +214,7 @@ module.exports = function(config, options) {
           <script>
             PARSE_DASHBOARD_PATH = "${mountPath}";
           </script>
+          ${glitchtip.browserSnippet()}
         </head>
         <html>
           <title>AppGain Parse Dashboard</title>
@@ -237,6 +240,7 @@ module.exports = function(config, options) {
           <script>
             PARSE_DASHBOARD_PATH = "${mountPath}";
           </script>
+          ${glitchtip.browserSnippet()}
         </head>
         <html>
           <title>AppGain Parse Dashboard</title>
