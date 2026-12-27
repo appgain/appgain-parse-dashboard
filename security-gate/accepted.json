@@ -1,0 +1,7 @@
+{
+  "2fe81bab41e3c797": {
+    "rule": "react-dangerouslysetinnerhtml",
+    "where": "src/components/Markdown/Markdown.react.js:36",
+    "reason": "marked runs with sanitize on."
+  }
+}
